@@ -1,3 +1,4 @@
+
 name: Merge
 
 on:
@@ -6,6 +7,7 @@ on:
 
 jobs:
   image-push:
+    name: Build and Push Docker Image
     runs-on: ubuntu-latest
 
     steps:
@@ -22,7 +24,7 @@ jobs:
         run: |
           docker build \
             -t ivanbant/devops-project:$GITHUB_SHA \
-            -t ivanbant/devops-project:latest . 
+            -t ivanbant/devops-project:latest .
 
       - name: Run container
         run: |
@@ -34,7 +36,8 @@ jobs:
       - name: Health check
         run: |
           for i in {1..10}; do
-            if curl --fail http://localhost:5000/healthz; then
+            if curl --fail --connect-timeout 3 --max-time 10 \
+              http://localhost:5000/healthz; then
               echo "Health check passed!"
               exit 0
             fi
@@ -57,13 +60,87 @@ jobs:
         run: docker rm -f flask-books || true
 
   deploy:
+    name: Deploy to EKS
     needs: image-push
     runs-on: ubuntu-latest
+
+    outputs:
+      loadbalancer_host: ${{ steps.get-host.outputs.host }}
+
+    permissions:
+      id-token: write
+      contents: read
+
     steps:
-      - run: echo "deploy - Task 6 deploys the image here"
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Update kubeconfig
+        run: |
+          aws eks update-kubeconfig \
+            --region "${{ vars.AWS_REGION }}" \
+            --name "${{ vars.EKS_CLUSTER_NAME }}"
+
+      - name: Deploy Kubernetes manifests
+        run: kubectl apply -f deploy/
+
+      - name: Update application image
+        run: |
+          kubectl set image deployment/books-api \
+            books-api=ivanbant/devops-project:${GITHUB_SHA}
+
+      - name: Verify deployment
+        run: |
+          kubectl rollout status deployment/books-api \
+            --timeout=300s
+
+      - name: Get deployment information
+        run: |
+          kubectl get pods -l app=books-api
+          kubectl get service books-api
+
+      - name: Get LoadBalancer hostname
+        id: get-host
+        run: |
+          for i in {1..30}; do
+            HOST=$(kubectl get service books-api \
+              -o jsonpath='{.status.loadBalancer.ingress[0].hostname}')
+
+            if [ -n "$HOST" ]; then
+              echo "host=$HOST" >> "$GITHUB_OUTPUT"
+              echo "LoadBalancer hostname: $HOST"
+              exit 0
+            fi
+
+            echo "Waiting for LoadBalancer hostname..."
+            sleep 10
+          done
+
+          echo "LoadBalancer hostname not assigned"
+          exit 1
 
   smoke-test:
+    name: Smoke Test
     needs: deploy
     runs-on: ubuntu-latest
+
     steps:
-      - run: echo "smoke-test - Task 6 calls the deployed app here"
+      - name: Test health endpoint
+        run: |
+          curl --fail --show-error \
+            --retry 5 --retry-delay 5 --retry-connrefused \
+            --max-time 15 \
+            "http://${{ needs.deploy.outputs.loadbalancer_host }}/healthz"
+
+      - name: Test Books API
+        run: |
+          curl --fail --show-error \
+            --retry 5 --retry-delay 5 --retry-connrefused \
+            --max-time 15 \
+            "http://${{ needs.deploy.outputs.loadbalancer_host }}/books"
