@@ -6,7 +6,7 @@ variable "aws_region" {
 
   validation {
     condition     = can(regex("^[a-z]{2}(-gov)?-[a-z]+-[0-9]+$", var.aws_region))
-    error_message = "AWS region must be a valid region format, for example us-east-1."
+    error_message = "AWS region must be a valid region format, for example us-east-1"
   }
 }
 
