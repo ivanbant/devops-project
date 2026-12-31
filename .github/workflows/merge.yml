@@ -72,7 +72,7 @@ jobs:
       contents: read
 
     steps:
-      - name: Debug GitHub OIDC claims
+      - name: Debug GitHub OIDC claim
         uses: actions/github-script@v7
         with:
           script: |
