@@ -13,6 +13,10 @@ books = [
 ]
 
 
+@main.route('/', methods=['GET'])
+def index():
+    return render_template('index.html')
+
 @main.route('/books', methods=['GET'])
 def get_books():
     return jsonify([

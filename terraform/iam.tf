@@ -22,7 +22,7 @@ data "aws_iam_policy_document" "github_actions_assume_role" {
     condition {
       test     = "StringEquals"
       variable = "token.actions.githubusercontent.com:sub"
-      values   = ["repo:ivanbant/devops-project:ref:refs/heads/main"]
+      values   = ["repo:ivanbant@115470728/devops-project@1439964935:ref:refs/heads/main"]
     }
   }
 }
