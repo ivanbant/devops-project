@@ -93,4 +93,3 @@ def test_delete_nonexistent_book(client):
     response = client.delete("/books/999")
 
     assert response.status_code == 404
-
