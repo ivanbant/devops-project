@@ -94,6 +94,3 @@ def test_delete_nonexistent_book(client):
 
     assert response.status_code == 404
 
-
-def test_ci_failure_example():
-    assert 1 == 2
