@@ -10,18 +10,26 @@ crash.*.log
 *.tfvars
 *.tfvars.json
 
-
 # Python cache
 __pycache__/
 *.py[cod]
 *$py.class
 
-# Virtual environment
+# Python virtual environments
 .venv/
 venv/
+env/
 
 # Pytest
 .pytest_cache/
+
+# Coverage
+.coverage
+.coverage.*
+htmlcov/
+
+# Ruff
+.ruff_cache/
 
 # Environment variables
 .env
@@ -30,3 +38,12 @@ venv/
 # IDE
 .idea/
 .vscode/
+
+# Build artifacts
+build/
+dist/
+*.egg-info/
+
+# OS-generated files
+.DS_Store
+Thumbs.db
